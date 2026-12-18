@@ -13,7 +13,8 @@ you're always in control.
 | `README_FIRST.md` | This file: what to do |
 | `UPGRADE_GUIDE_FOR_CLAUDE.md` | The instructions your Claude follows. You don't need to read it, but you can |
 | `CHANGES_AT_A_GLANCE.md` | A one-page summary of every change, to help you decide |
-| `examples/` | Before/after example reports for TalkTalk and JLR. Open them in a browser to compare |
+| `examples/` | A fictional "Example Co" export, with its finished HTML report and PDF. Open them to see the target, and use the export as a self-check |
+| `reference/` | The current scripts and template, for Claude to copy from where the guide says so |
 
 ## Why upgrade? The short version
 With v3.9.1, **JLR's report shows 0% API reuse**. Fixed, it shows **25.8%**. The cause is
@@ -24,13 +25,18 @@ backends ("Api API", "Site API"). The upgrade also adds a peer **benchmark** and
 Analysis** tab, plus a much better Integration Flows graph: arrows, click-to-explore, zoom,
 and a circular view.
 
+**Updated 18 Dec 2026** with Part C: one layer rule everywhere, an "APIs with No Consumers" list,
+a Platform Health card (single replicas, Java 8, test apps), a client-ready **PDF review**
+built with every report, and a consistent colour system.
+
 All your fork's own features (adoption, data confidence, deployment coverage, business
 groups, peer-review metrics, Integration & Batch) are kept.
 
 ## Tested
-The guide was test-run end to end on a copy of v3.9.1 by a separate Claude Code session,
+Parts A and B: the guide was test-run end to end on a copy of v3.9.1 by a separate Claude Code session,
 following it exactly as your Claude will. All 11 changes applied and every check passed.
-The upgraded copy then produced **exactly the same numbers** as Andy's version for TalkTalk
+(Part C was added later and checked on the fictional Example Co export and five real estates in
+Andy's copy; it has not been test-run on a fork yet.) The upgraded copy then produced **exactly the same numbers** as Andy's version for TalkTalk
 and JLR: reuse 91.5% and 25.8%, flows 119 and 70, client apps 91 and 3, benchmarks 58.1% and
 46.9%. The guide was refined afterwards using that run's notes.
 
@@ -39,11 +45,14 @@ and JLR: reuse 91.5% and 25.8%, flows 119 and 70, client apps 91 and 3, benchmar
    and `mulesoft_arch_template.html`, usually `~/.claude/skills/mulesoft-estate-report/`.
    (`~` is your home folder: `C:\Users\<you>` on Windows, `/Users/<you>` on a Mac.)
 2. **Have 1–3 customer exports ready** (`*-network_graphs-*.json`) to test against. Ideally
-   include one with mid-name layer tokens (like JLR), which shows the biggest difference.
-3. **Optional, for the benchmark (change B1):** the *ANA Industry Data Matrix* spreadsheet as
+   include one with mid-name layer tokens, which shows the biggest difference. The fictional
+   `examples/` export also works as a safe extra test.
+3. **For the PDF review (C3):** Google Chrome or Microsoft Edge installed. Without one, the
+   HTML report still builds; only the PDF is skipped.
+4. **Optional, for the benchmark (change B1):** the *ANA Industry Data Matrix* spreadsheet as
    an `.xlsx`. Download it from the master Google Sheet with **File → Download → Microsoft
    Excel (.xlsx)**. Without it, everything else still works; just skip B1 and B2 when asked.
-4. **Python 3.8+** must be installed. Nothing else is needed: no pip installs.
+5. **Python 3.8+** must be installed. Nothing else is needed: no pip installs.
 
 ## Run it (step by step)
 1. **Open Claude Code in your skill folder.** In a terminal, run
@@ -56,7 +65,7 @@ and JLR: reuse 91.5% and 25.8%, flows 119 and 70, client apps 91 and 3, benchmar
 
 4. **For each change, Claude will explain it and ask:** *apply, skip, or explain more?*
    - Not sure? Say **"explain more"**, or open the matching example report in `examples/`.
-   - Recommended answer: **apply** for everything in Part A (data fixes) and B3 (graph). B1 and B2 need
+   - Recommended answer: **apply** for everything in Part A (data fixes), B3 (graph) and Part C. B1 and B2 need
      the matrix file. B4 and B5 are strongly recommended.
 5. **After each change, Claude checks it** and tells you the result. If a check fails, it
    undoes that change automatically and moves on.
@@ -67,8 +76,9 @@ and JLR: reuse 91.5% and 25.8%, flows 119 and 70, client apps 91 and 3, benchmar
 - **Build a report:** `python3 scripts/build_report.py "<export>.json"`, or just ask
   Claude to "generate the MuleSoft report for <export>". On Windows, use `python` if
   `python3` doesn't work.
-- **Compare** the new report with an old one for the same customer. The numbers should
-  match the "after" example in `examples/`, if you used the same export.
+- **Compare** the new report with an old one for the same customer. For the
+  fictional export in `examples/`, the numbers should match the table at the end of Part C of
+  the guide.
 - **If anything looks wrong,** your backup is in `mulesoft-estate-report.backup-<date>`.
   Ask Claude to restore it.
 

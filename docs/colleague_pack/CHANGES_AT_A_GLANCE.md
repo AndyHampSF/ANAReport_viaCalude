@@ -23,6 +23,18 @@ v3.9.1 and the upgraded version.
 | B4 | One-command build (`build_report.py`), with input checks; works identically on Windows, Mac and Linux, with nothing to install | none | **Apply** |
 | B5 | Regression check tool: see exactly which numbers a change moves, for every customer | none | **Apply** |
 
+## Part C: Added 18 Dec 2026
+| # | Change | Effect | Recommend |
+|---|---|---|---|
+| C1 | One layer rule everywhere: Visualizer's layer label first, name rules as fallback | Reuse tab and API-Led tab agree; estates with `x-`/`p-`/`s-` style names stop showing "Other". Headline reuse unchanged | **Apply** |
+| C2 | Reuse tab: **APIs with No Consumers**, split into "calls out" and "no dependencies" | New section and `noConsumers` DATA field | Apply with B1 |
+| C3 | **PDF review** built with every report (needs Chrome or Edge) | A client-ready 10-11 page PDF, all derived from the data | **Apply** |
+| C4 | Colour rules: one colour, one job; green/amber/red for good/bad | Layer, value and verdict colours no longer clash | Apply |
+| C5 | **Platform Health** card (single replicas, Java 8, test apps) and Insights text computed from the data | Replaces fixed text that was wrong for most estates | **Apply** |
+
+*Self-check:* the fictional Example Co export in `examples/` should give 56.79% reuse, 97 flows,
+9 APIs with no consumers. Full table at the end of Part C of the guide.
+
 ## Already in your version (kept as-is)
 Platform Adoption · Data confidence · Deployment Coverage · Business Groups · peer-review
 metrics · Integration & Batch section · Business group / isolated inventory filters ·

@@ -24,7 +24,8 @@ __pycache__/
 *.pyc
 
 # Colleague-pack example reports contain customer data
-/docs/colleague_pack/examples/
+/docs/colleague_pack/examples/*_BEFORE_*
+/docs/colleague_pack/examples/*_AFTER_*
 
 # Zipped colleague pack includes the example reports (customer data)
 /docs/*.zip

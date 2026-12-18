@@ -4,7 +4,9 @@
 (fork version 3.9.1). A human will give you this file and ask you to work through it.
 
 **Origin.** This guide was written by Andy Hampshire's team after comparing your fork
-(v3.9.1, 28 Sep 2026) with their version of the same skill (v3.6.0, 5 Nov 2026). Both
+(v3.9.1, 28 Sep 2026) with their version of the same skill (v3.6.0, 5 Nov 2026).
+It was **extended on 18 Dec 2026** with Part C, covering what they added afterwards
+(one layer rule, No-Consumers list, Platform Health, the PDF review, one-colour-one-job). Both
 started from the same original. The team found bugs in v3.9.1 that change the numbers
 customers see, and features of theirs that v3.9.1 lacks. Your fork's own good features
 (adoption, data confidence, deployment coverage, business groups, peer-review metrics,
@@ -39,6 +41,8 @@ the Integration & Batch section) are already in their version, so you keep all o
    - `build_report.py` as the way to run the skill (if B4 was applied)
    - the `data/` folder (if B1 was applied)
    - click-to-pin instead of hover (if B3 was applied)
+   - the PDF review and the "always regenerate the PDFs" rule (if C3 was applied)
+   - the colour rules (if C4 was applied)
    - a version note
 
    Ask the user first.
@@ -53,6 +57,14 @@ the Integration & Batch section) are already in their version, so you keep all o
 - Keep existing DATA fields unless a change says otherwise. If the template reads a field,
   the field must still exist.
 - When in doubt, ask the user rather than guess.
+
+**Reference implementation.** `reference/` (next to this guide) holds the current
+`build_data.py`, `build_report.py`, `build_pdf.py`, `pdf_review.css` and the HTML template.
+Use them to see exactly how a change is done, and copy a self-contained piece (a whole function, a
+whole card) when the guide says so. Don't overwrite the user's files wholesale: their fork has
+features of its own. **Self-check export.** `examples/Example Co-network_graphs-….json` is a
+fictional export with no customer data. Its expected results are listed under *Self-check
+numbers* at the end of Part C. Run it after any change in addition to the user's own exports.
 
 Each change's **Verify** steps tell you what to check. "Re-run" means: run
 `build_data.py` on the same exports again and compare with `<customer>_before.json`.
@@ -84,6 +96,9 @@ Each change's **Verify** steps tell you what to check. "Re-run" means: run
   harmful, because `mm-crm-salesforce-exp-prd-v1` strips to `mm-crm-salesforce-exp`, which
   no longer contains `exp-` and falls to "other". Use the same function on both paths, the
   graph nodes and `apps[]`.
+
+  **Then see C1:** once C1 is applied, a node's layer comes from Visualizer's own label first
+  and these name rules are only the fallback.
 
   Example cases:
 
@@ -429,6 +444,156 @@ Each change's **Verify** steps tell you what to check. "Re-run" means: run
 
 ---
 
+## Part C: Added after the first version of this pack (18 Dec 2026)
+
+Do these after Parts A and B. **C1 depends on A1.** **C2 depends on B1.** **C3 depends on B4.**
+C4 only matters if the user has applied B1 (it recolours the Reuse tab).
+
+### C1. One layer rule everywhere: Visualizer's label first, name rules as fallback
+- **Problem:** the name rules (A1) are a guess. Estates whose names have no layer token
+  (ACCA uses `x-`, `p-`, `s-` prefixes) fall into "other", and different tabs can then
+  disagree: the API-Led tab could show a layer, the Reuse tab "Other".
+- **Effect seen:** ACCA's Reuse tab put all its APIs in "Other". Only the per-layer figures
+  move; headline reuse does not.
+- **Fix:** add one function and use it **everywhere a node's layer is decided or counted**
+  (flows graph, Reuse tab `perApp` / `byLayer` / `byBG`, the API-led lanes, and the inventory,
+  which looks up the same-named app in the production or sandbox graph):
+
+  ```python
+  def layer_of_node(n):
+      lab = ((n.get('layer') or {}).get('label') or '').lower()
+      if lab in ('experience', 'process', 'system'):
+          return lab
+      return layer_of_name(n.get('label') or '')   # the A1 rules
+  ```
+  Grep for every call to `layer_of_name` / `layer_of` and switch node-based callers to
+  `layer_of_node`. Name-only callers (e.g. an `apps[]` row that has no graph node) keep the
+  name rules.
+- **Verify:** re-run the baselines. Headline reuse is identical. Only per-layer counts may
+  move, and only for exports whose Visualizer labels disagree with the name rules; report
+  which. The API-Led tab and the Reuse tab layer counts now agree for every export.
+
+### C2. Reuse tab: "APIs with No Consumers"
+- **Depends on:** B1.
+- **What:** a section on the Reuse tab, after "Most Consumed APIs" and spaced like the other
+  sections, listing production APIs that nothing calls, and a `noConsumers` DATA field.
+- **DATA** (inside `reuseAnalysis.production`): `noConsumers: [{name, layer, bg, calls,
+  callsMule, status}]`, one per production Mule node with 0 consumers (same consumer
+  definition as B1). `calls` = distinct things the API calls out to; `callsMule` = how many of
+  those are Mule apps; `status` comes from production `apps[]` (blank if there is no app data).
+  Sort: APIs that call out first, then those with no dependencies at all.
+- **UI:** split into two lists: **"Calls out, but nothing calls in"** and **"No observed
+  dependencies at all"** (the second often means new, low-volume, or never called in the
+  period). Each row: name, a layer colour dot with a text label, business group, and the call
+  counts. See `renderNoConsumers(ra)` in `reference/mulesoft_arch_template.html`; it
+  defines its own `layerColor` / `layerLabel` helpers (a helper local to `renderReuse` is not
+  visible to it).
+- **Verify:** `len(noConsumers)` equals `reuseAnalysis.production.consumedNone`. The section
+  renders with no console error. On the self-check export it lists 9 APIs.
+
+### C3. The shareable PDF review (`build_pdf.py`)
+- **Depends on:** B4.
+- **What:** `build_report.py` now also writes `{Customer}_MuleSoft_Architecture_Review.pdf`, a
+  10 to 11 page client-ready review: cover, executive summary, overview, three-layer view,
+  integration flows, inventory, backends, insights and recommendations, reuse analysis, and
+  next steps. **Every page and observation is derived from DATA**, with nothing hard-coded
+  to a customer.
+- **How:**
+  1. Copy `reference/build_pdf.py` to `scripts/` and `reference/pdf_review.css` to `assets/`.
+  2. In `build_report.py`, call `build_pdf.py` after a successful HTML build, and add the
+     `--no-pdf` option. If no browser is found, warn and carry on (the HTML is still valid).
+  3. It needs **Chrome or Edge** (found automatically; `--browser PATH` overrides). The render
+     is `chrome --headless=new --disable-gpu --no-pdf-header-footer --user-data-dir=<tmp>
+     --print-to-pdf=<out> file:///<html>`. On Windows pass Windows-style paths, and wrap in a
+     timeout.
+  4. Optional per-customer wording lives in `pdf_notes/<slug>.json` (overrides for insights,
+     recommendations, the opportunity text and so on; `build_pdf.py --list-slots` lists the
+     slots). **Keep `pdf_notes/` out of git**: it holds customer wording. It records an
+     `asOf` date and warns when the export is newer.
+  5. Add `/pdf_notes/` and `*.pdf` to `.gitignore`.
+- **Standing rule to add to the skill's `SKILL.md`:** *"Always regenerate the PDFs."*
+  Whenever data changes, or a change to the scripts or template could alter anything shown,
+  rebuild the HTML **and** PDF for every affected customer, then look at every PDF page
+  before telling the user it's ready. If you can't view PDFs, render the print HTML
+  (`--keep-html`) with headless Chrome and slice it into page images.
+- **Verify:** build the self-check export. Expect an 11-page PDF. Every page renders with
+  no clipped text or empty cards. Topology-only exports (no `apps[]`) must still produce a
+  PDF, with the app-data sections saying what is missing.
+
+### C4. Colour rules: one colour, one job
+- **Problem:** the same colour used to mean a layer, a magnitude and a good/bad verdict, even
+  on one card (e.g. Most Consumed APIs). Readers can't tell what a colour means.
+- **Fix:** define these tokens at the top of the template (and as constants in
+  `build_pdf.py`, with matching `pdf_review.css` placeholders), and pick a colour by its
+  **job**, never by looks:
+
+  | Job | Tokens |
+  |---|---|
+  | API layer (only ever means a layer) | `--exp #1E64B0`, `--proc #0BA49B`, `--sys #5E66F9`, `--oth #9AA5B1` |
+  | Plain magnitude (bars, count badges) | `--val #052D60` |
+  | Ordered buckets (e.g. CloudHub tiers) | `--ord1 #052D60`, `--ord2 #5A6B82`, `--ord3 #A7B2C1` |
+  | Good / fair / poor verdict | `--good #0B8A3E`, `--fair #F2B33D`, `--poor #D64545` (+ `-bg`, `-tx`) |
+  | Gentler verdict, used across the **whole Reuse tab** and the PDF reuse page | `--good-soft #78AD63`, `--fair-soft #E3BE70`, `--poor-soft #D4877F` |
+  | Flow direction | `--calls #1B2733`, `--calledby #C2255C` |
+  | Environment pills | neutral (prod navy, sandbox muted) |
+
+  - Reuse bar: green at or above the peer average, amber within 10 points, red below. Business
+    group reuse: green at 40% or more, amber at 20% or more, red below. Maturity:
+    Incubating red, Developing amber, Industrialised and Mature green, the current stage
+    filled solid with a tick.
+  - **Colour is never the only cue:** a text label always sits next to it.
+  - The Flows tab pin colours change from blue and amber (B3) to `--calls` and `--calledby`.
+  - Replace every hard-coded hex in the template with these tokens.
+- **Verify:** no hard-coded layer colour is used for a value, and none of the verdict
+  colours is used for a layer. Click through all seven tabs.
+
+### C5. Platform Health, and Insights text computed from the data
+- **What:** a `platformHealth` DATA field and a **Platform Health** card on the Insights tab.
+  It replaces the fixed recommendation text noted in "Learnings" below.
+- **DATA** (top level; `null` when the export has no `apps[]`):
+  `{prodRunning, replicaKnown, singleReplica, singleReplicaBusy:[{name, consumers}],
+  vcoreSizes:[{size, apps}], muleVersions:[{version, apps}], runtimeKnown, java8:[name],
+  testAppsInProd:[name]}`. Copy the `platform_health` block from
+  `reference/build_data.py` (search for `Platform health`). Rules that matter:
+  - **Replica counts** cover CloudHub and Runtime Fabric apps only. Customer-hosted
+    `SERVER` targets report 0 and are skipped.
+  - **De-duplicate by app name.** Exports can repeat an app (one example had a duplicate
+    row, which inflated the single-replica count).
+  - `singleReplicaBusy` = single-replica apps with **3 or more** consumers, counted the
+    same way as the Reuse tab.
+  - `java8` comes from the graph nodes' `muleVersion` (only some exports carry it).
+  - `testAppsInProd` matches `poc`, `test`, `demo`, `hello`, `helloworld`, `tmp`, `temp`,
+    `sandbox`, `scratch` as a whole name segment.
+- **UI and text:** see `renderPlatformHealth` and the Insights code in
+  `reference/mulesoft_arch_template.html`. Make these **data-driven**, never fixed text:
+  Operational Health, the vCore recommendation, the stopped-apps recommendation, and the
+  new recommendations (second replica on busy APIs, Java 8, test apps in production). Older
+  templates said things like "All apps at 0.1 vCore" and "near-fully healthy" for every
+  customer, and "Development" as the maturity stage; all wrong for most estates.
+- **Verify:** on the self-check export, the numbers in *Self-check numbers* below match. For
+  an export with no `apps[]`, `platformHealth` is `null` and the card is simply absent.
+  Re-run the baselines: the only DATA change is the new field.
+
+### Self-check numbers (`examples/Example Co-network_graphs-13_11_2026_09_00_00.json`)
+After Parts A, B and C, `build_report.py` on this export must give:
+
+| | Expected |
+|---|---|
+| Apps / running / stopped / environments | 224 / 197 / 27 / 6 |
+| APIs (Exp / Proc / Sys), unclassified | 38 (8 / 12 / 18), 6 |
+| Backends / flows (raw edges) | 21 / 97 (103), reconciliation 103 / 103 |
+| Reuse rate / reusability / index | 56.79% / 65.71% / 2.31 |
+| By layer reuse (Exp / Proc / Sys) | 75.0% / 45.5% / 75.0% |
+| `noConsumers` length | 9 |
+| `platformHealth` | prodRunning 46, singleReplica 20 (6 busy), Java 8 apps 5, test apps in prod 1 |
+| Benchmark | 47.9% from 106 peers (the customer isn't in the OU map, so all industries) |
+
+The benchmark depends on your copy of the matrix; if it differs, report the number you get
+and don't treat it as a failure. `examples/` also holds the finished HTML report and PDF for
+this export, so the user can open them and compare.
+
+---
+
 ## Learnings worth keeping in the skill's notes
 - **The export, and what to watch for:**
   - `production.clientgroup` holds sandbox entries as top-level dicts and production
@@ -453,4 +618,6 @@ Each change's **Verify** steps tell you what to check. "Re-run" means: run
   which numbers moved for which customer. Click-test the Flows tab in a browser after any
   template change.
 - **Fixed recommendation text** on the Insights tab (e.g. "All apps are at 0.1 vCore
-  replicas") isn't calculated from data. Sense-check it before presenting.
+  replicas") isn't calculated from data in older templates. C5 fixes this; if the user
+  skipped C5, sense-check that text before presenting.
+- **Rebuild the PDFs too** whenever a report is rebuilt (C3).

@@ -29,4 +29,6 @@ commit (`51e952e`). After that the two diverged, and neither has the other's cha
 | Env-suffix strip before layer matching | No effect once the layer rules above are in place (0 of 1,224 names change) | Not needed |
 | No benchmark, no Reuse Analysis tab, a basic flows graph, no build/validation wrapper | — | All present |
 
-The upgrade pack for the colleague is in `docs/colleague_pack/`.
+The upgrade pack for the colleague is in `docs/colleague_pack/`. It was refreshed on 18 Dec 2026 to
+add Part C (layer rule, No-Consumers list, Platform Health, PDF review, colour rules), and it now
+ships a fictional example (`examples/`) instead of customer reports.
