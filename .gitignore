@@ -31,3 +31,4 @@ __pycache__/
 
 # Customer-specific PDF wording (names customer apps)
 /pdf_notes/
+/neso/
